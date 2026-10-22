@@ -1,0 +1,23 @@
+# systemd unit for running the bridge directly on a Raspberry Pi / Linux host (no Docker).
+# Install: sudo cp pd-mesh-bridge.service /etc/systemd/system/ && sudo systemctl enable --now pd-mesh-bridge
+[Unit]
+Description=PagerDuty -> Meshtastic bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=bridge
+Group=dialout
+WorkingDirectory=/opt/pd-mesh-bridge
+EnvironmentFile=/opt/pd-mesh-bridge/.env
+Environment=STATE_FILE=/var/lib/pd-mesh-bridge/state.json
+StateDirectory=pd-mesh-bridge
+ExecStart=/opt/pd-mesh-bridge/.venv/bin/uvicorn bridge.app:app --host 127.0.0.1 --port 8080
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/pd-mesh-bridge
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,35 @@
+services:
+  pd-mesh-bridge:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    env_file: ../.env
+    ports:
+      - "127.0.0.1:8080:8080"   # expose only to the local reverse proxy / tunnel
+    volumes:
+      - bridge-data:/data
+    # Serial mode: pass the gateway radio through. Remove for tcp/ble modes.
+    devices:
+      - /dev/ttyUSB0:/dev/ttyUSB0
+    group_add:
+      - dialout
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8080/healthz').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Optional: zero-config public HTTPS endpoint for PagerDuty via Cloudflare Tunnel.
+  # Set TUNNEL_TOKEN in .env and point the tunnel's public hostname at http://pd-mesh-bridge:8080
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN}
+    depends_on:
+      - pd-mesh-bridge
+
+volumes:
+  bridge-data:
